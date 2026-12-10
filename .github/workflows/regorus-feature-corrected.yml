@@ -1,0 +1,16 @@
+name: Glob timer feature and conformance checks
+on:
+  push:
+    branches: ['tmp/ci-*']
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install no-std target
+        run: rustup target add thumbv7m-none-eabi
+      - name: Test no-std as upstream does
+        run: cargo xtask test-no-std --release
+      - name: Glob matching conformance
+        run: cargo test --locked globsmatch

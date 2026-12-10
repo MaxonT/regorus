@@ -1,0 +1,14 @@
+name: regorus-prepush-validation
+on:
+  push:
+    branches: ['tmp/ci-*']
+permissions:
+  contents: read
+jobs:
+  prepush:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: ./.github/actions/toolchains/rust
+      - run: cargo xtask pre-push

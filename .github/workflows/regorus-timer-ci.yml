@@ -1,0 +1,33 @@
+name: Regorus timer regression
+on:
+  push:
+    branches: ['tmp/ci-regorus-timer-*']
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Build and test baseline without timer fix
+        shell: bash
+        run: |
+          set -euo pipefail
+          for path in src/builtins/regex.rs src/interpreter.rs src/rvm/vm/functions.rs; do git show HEAD^:"$path" > "$path"; done
+          set +e
+          cargo test --test glob_limits deadline_glob -- --nocapture 2>&1 | tee /tmp/baseline.log
+          result=${PIPESTATUS[0]}
+          set -e
+          test "$result" -ne 0
+          grep -F 'deadline_glob_interpreter ... FAILED' /tmp/baseline.log
+          grep -F 'deadline_glob_vm_run_to_completion ... FAILED' /tmp/baseline.log
+          grep -F 'deadline_glob_vm_suspendable ... FAILED' /tmp/baseline.log
+          grep -F 'too complex to compare' /tmp/baseline.log
+      - name: Test prototype
+        run: |
+          git restore src/builtins/regex.rs src/interpreter.rs src/rvm/vm/functions.rs
+          cargo test --test glob_limits -- --nocapture
+          cargo test --test glob_parse_memory -- --nocapture

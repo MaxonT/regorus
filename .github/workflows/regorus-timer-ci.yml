@@ -1,0 +1,31 @@
+name: Glob timer regression
+on:
+  push:
+    branches: ['tmp/ci-*']
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Compile and test the proposed fix
+        run: cargo test --locked --test glob_limits -- --nocapture
+      - name: Verify the deadline tests fail without the fix
+        shell: bash
+        run: |
+          set -eu
+          git show HEAD^:src/builtins/regex.rs > src/builtins/regex.rs
+          git show HEAD^:src/interpreter.rs > src/interpreter.rs
+          git show HEAD^:src/rvm/vm/functions.rs > src/rvm/vm/functions.rs
+          set +e
+          cargo test --locked --test glob_limits deadline_glob -- --nocapture > /tmp/glob-baseline.log 2>&1
+          status=$?
+          set -e
+          cat /tmp/glob-baseline.log
+          test "$status" -ne 0
+          grep -F 'test result: FAILED' /tmp/glob-baseline.log
+          grep -F 'deadline_glob_interpreter ... FAILED' /tmp/glob-baseline.log
+          grep -F 'deadline_glob_vm_run_to_completion ... FAILED' /tmp/glob-baseline.log
+          grep -F 'deadline_glob_vm_suspendable ... FAILED' /tmp/glob-baseline.log

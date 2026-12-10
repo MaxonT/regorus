@@ -1,0 +1,36 @@
+name: regorus-parser-check
+on:
+  push:
+    branches: ['tmp/ci-*']
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+      - uses: ./.github/actions/toolchains/rust
+      - name: Verify regression fails on PR head
+        shell: bash
+        run: |
+          cp src/builtins/regex.rs /tmp/regex-fixed.rs
+          git show b0174253e5d84325ebf23c0fd8ffb31bfffc9650:src/builtins/regex.rs > src/builtins/regex.rs
+          set +e
+          cargo test --locked --test glob_parse_memory -- --nocapture > /tmp/before.log 2>&1
+          result=$?
+          set -e
+          cat /tmp/before.log
+          if [ "$result" -eq 0 ] || ! grep -q 'evaluation allocated .* extra bytes' /tmp/before.log; then
+            echo 'Expected allocation regression was not observed' >&2
+            exit 1
+          fi
+          cp /tmp/regex-fixed.rs src/builtins/regex.rs
+      - name: Test patched parser and existing limit tests
+        run: |
+          cargo test --locked --test glob_parse_memory -- --nocapture
+          cargo test --locked --test glob_limits
+          cargo test --locked --lib glob_error_positions_count_unicode_characters
+          cargo test --locked --lib sets_overlap

@@ -172,7 +172,10 @@ impl GlobToken {
 fn glob_error(input: &str, pos: usize, msg: &str) -> anyhow::Error {
     // The parser uses byte offsets, but the public error position counts characters.
     let pos = input[..pos].chars().count();
-    anyhow::anyhow!("input:{input}, pos:{pos}, {msg}: the input provided is invalid")
+    anyhow::anyhow!(
+        "input:{}, pos:{pos}, {msg}: the input provided is invalid",
+        crate::utils::diagnostic::bounded(format_args!("{input}"))
+    )
 }
 
 enum GlobRune {
@@ -812,6 +815,17 @@ mod sets_overlap_tests {
     use super::GlobToken;
     use crate::alloc::string::ToString as _;
     use crate::{format, vec, Vec};
+
+    #[test]
+    fn glob_error_bounds_large_input() {
+        let pattern = format!("]{}", "é".repeat(10_000));
+        let error = super::parse_glob(&pattern)
+            .err()
+            .expect("invalid glob")
+            .to_string();
+        assert!(error.len() < 512, "diagnostic is {} bytes", error.len());
+        assert!(error.contains("pos:1,"));
+    }
 
     #[test]
     fn glob_error_positions_count_unicode_characters() {

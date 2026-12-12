@@ -1,0 +1,25 @@
+name: Regorus feedback feature checks
+on:
+  push:
+    branches: ['tmp/ci-regorus-feedback-dec11']
+permissions:
+  contents: read
+jobs:
+  feature-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        features:
+          - std,arc,rvm
+          - std,arc,regex
+          - std,arc,rvm,regex
+          - std,arc,rvm,regex,allocator-memory-limits
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Test library
+        run: cargo test --frozen --no-default-features --features '${{ matrix.features }}' --lib
+      - name: Test glob limits
+        run: cargo test --frozen --no-default-features --features '${{ matrix.features }}' --test glob_limits

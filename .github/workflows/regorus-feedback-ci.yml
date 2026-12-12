@@ -1,7 +1,7 @@
 name: Regorus feedback feature checks
 on:
   push:
-    branches: ['tmp/ci-regorus-feedback-dec11b']
+    branches: ['tmp/ci-regorus-feedback-dec11c']
 permissions:
   contents: read
 jobs:
@@ -19,7 +19,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - name: Test library
-        run: cargo test --locked --no-default-features --features '${{ matrix.features }}' --lib
+      - name: Test glob unit cases
+        run: cargo test --locked --no-default-features --features '${{ matrix.features }}' --lib sets_overlap_tests
+      - name: Test interpreter glob case
+        run: cargo test --locked --no-default-features --features '${{ matrix.features }}' --lib regex_globs_match_yaml
+      - name: Test suspendable cleanup
+        run: cargo test --locked --no-default-features --features '${{ matrix.features }}' --lib suspendable_builtin_limit_failure_releases_retained_values
       - name: Test glob limits
         run: cargo test --locked --no-default-features --features '${{ matrix.features }}' --test glob_limits

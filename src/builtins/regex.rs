@@ -379,7 +379,7 @@ fn parse_glob_with_budget(input: &str, budget: &mut GlobBudget) -> Result<Vec<Gl
         }
         index = next;
     }
-    Ok(glob_simplify(tokens))
+    glob_simplify(tokens, budget)
 }
 
 #[cfg(test)]
@@ -403,11 +403,31 @@ fn parse_glob(input: &str) -> Result<Vec<GlobToken>> {
 
 /// Merges adjacent equal tokens that both carry a flag, as the upstream
 /// library does (`t+t*` and `t*t+` become `t+`, `t*t*` becomes `t*`).
-fn glob_simplify(tokens: Vec<GlobToken>) -> Vec<GlobToken> {
+fn glob_simplify(tokens: Vec<GlobToken>, budget: &mut GlobBudget) -> Result<Vec<GlobToken>> {
     let mut simple: Vec<GlobToken> = Vec::new();
     for t in tokens {
         if let Some(latest) = simple.last_mut() {
-            if t.flag != GlobFlag::None && latest.flag != GlobFlag::None && t.kind == latest.kind {
+            let equal = if t.flag == GlobFlag::None || latest.flag == GlobFlag::None {
+                false
+            } else {
+                match (&t.kind, &latest.kind) {
+                    (GlobKind::Dot, GlobKind::Dot) => true,
+                    (GlobKind::Char(a), GlobKind::Char(b)) => a == b,
+                    (GlobKind::Set(a), GlobKind::Set(b)) if a.len() == b.len() => {
+                        let mut equal = true;
+                        for (left, right) in a.iter().zip(b) {
+                            budget.tick()?;
+                            if left != right {
+                                equal = false;
+                                break;
+                            }
+                        }
+                        equal
+                    }
+                    _ => false,
+                }
+            };
+            if equal {
                 latest.flag = if t.flag == GlobFlag::Plus || latest.flag == GlobFlag::Plus {
                     GlobFlag::Plus
                 } else {
@@ -418,7 +438,7 @@ fn glob_simplify(tokens: Vec<GlobToken>) -> Vec<GlobToken> {
         }
         simple.push(t);
     }
-    simple
+    Ok(simple)
 }
 
 /// Removes matching unflagged prefixes and suffixes, keeping one token of
@@ -893,6 +913,25 @@ mod sets_overlap_tests {
     use super::{GlobFlag, GlobKind, GlobToken};
     use crate::alloc::string::ToString as _;
     use crate::{format, vec, Vec};
+
+    #[test]
+    fn glob_simplification_charges_for_comparing_large_sets() {
+        let chars: alloc::string::String = (0..1024_u32)
+            .map(|i| char::from_u32(0x1000 + i * 2).unwrap())
+            .collect();
+        let flagged = format!("[{chars}]*[{chars}]*");
+        let plain = format!("[{chars}]*[{chars}]");
+        let steps = |pattern: &str| {
+            let mut check = |_| Ok(());
+            let mut budget = super::GlobBudget {
+                steps: 0,
+                check_time: &mut check,
+            };
+            super::parse_glob_with_budget(pattern, &mut budget).unwrap();
+            budget.steps
+        };
+        assert!(steps(&flagged) >= steps(&plain) + 1024);
+    }
 
     #[test]
     fn glob_parser_polls_limits_during_large_class() {

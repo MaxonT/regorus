@@ -131,3 +131,40 @@ fn deadline_glob_vm_run_to_completion() {
 fn deadline_glob_vm_suspendable() {
     deadline_is_fatal_during_glob_search_under_negation(Some(ExecutionMode::Suspendable));
 }
+
+#[test]
+fn resumed_glob_limit_clears_suspendable_vm_state() {
+    use regorus::rvm::vm::ExecutionState;
+
+    let input =
+        Value::from_json_str(&serde_json::json!({"a": "a".repeat(257), "b": "b"}).to_string())
+            .unwrap();
+    let mut engine = Engine::new();
+    engine
+        .add_policy(
+            "glob.rego".into(),
+            "package test\nimport rego.v1\np := true if { not regex.globs_match(input.a, input.b) }".into(),
+        )
+        .unwrap();
+    let compiled = engine
+        .compile_with_entrypoint(&Rc::from("data.test.p"))
+        .unwrap();
+    let program = Compiler::compile_from_policy(&compiled, &["data.test.p"]).unwrap();
+    let mut vm = RegoVM::new();
+    vm.load_program(program);
+    vm.set_execution_mode(ExecutionMode::Suspendable);
+    vm.set_input(input);
+    vm.set_step_mode(true);
+    vm.execute_entry_point_by_name("data.test.p").unwrap();
+    assert!(matches!(
+        vm.execution_state(),
+        ExecutionState::Suspended { .. }
+    ));
+    vm.set_step_mode(false);
+    let error = vm.resume(None).unwrap_err();
+    assert!(error.to_string().contains("at most 256 tokens"));
+    assert!(matches!(vm.execution_state(), ExecutionState::Error { .. }));
+    assert!(vm.get_registers().is_empty());
+    assert!(vm.get_call_stack().is_empty());
+}
+

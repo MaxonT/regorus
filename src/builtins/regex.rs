@@ -895,6 +895,22 @@ mod sets_overlap_tests {
     use crate::{format, vec, Vec};
 
     #[test]
+    fn glob_simplification_charges_for_comparing_large_sets() {
+        let chars: alloc::string::String = (0..1024_u32)
+            .map(|i| char::from_u32(0x1000 + i * 2).unwrap())
+            .collect();
+        let flagged = format!("[{chars}]*[{chars}]*");
+        let plain = format!("[{chars}]*[{chars}]");
+        let steps = |pattern: &str| {
+            let mut check = |_| Ok(());
+            let mut budget = super::GlobBudget { steps: 0, check_time: &mut check };
+            super::parse_glob_with_budget(pattern, &mut budget).unwrap();
+            budget.steps
+        };
+        assert!(steps(&flagged) >= steps(&plain) + 1024);
+    }
+
+    #[test]
     fn glob_parser_polls_limits_during_large_class() {
         let pattern = format!("[{}]", "a".repeat(4096));
         let result = super::parse_glob_with_check(&pattern, &mut |_| {

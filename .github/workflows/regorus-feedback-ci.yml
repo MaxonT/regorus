@@ -1,0 +1,15 @@
+name: Regorus feedback verification
+on:
+  push:
+    branches: ['tmp/ci-regorus-feedback-1212']
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo check --locked --no-default-features --features std,arc,full-opa
+      - run: cargo test --locked --test glob_limits
+      - run: cargo test --locked --no-default-features --features std,arc --lib globs_match
+      - run: cargo test --locked --features allocator-memory-limits --test glob_limits

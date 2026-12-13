@@ -858,3 +858,14 @@ mod sets_overlap_tests {
         assert!(GlobToken::sets_overlap(&a, &[(8000, 8000), (4, 4)]));
     }
 }
+
+#[cfg(test)]
+mod feedback_baseline_diagnostic {
+    use alloc::string::ToString;
+    #[test]
+    fn bounded_glob_error_regression() {
+        let pattern = alloc::format!("]{}", "é".repeat(10_000));
+        let error = super::parse_glob(&pattern).err().expect("invalid glob").to_string();
+        assert!(error.len() < 512, "diagnostic is {} bytes", error.len());
+    }
+}

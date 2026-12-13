@@ -1,0 +1,31 @@
+name: Regorus feedback pre-fix regressions
+on:
+  push:
+    branches: ["tmp/ci-*"]
+jobs:
+  before:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Confirm cleanup regression fails before fix
+        run: |
+          if cargo test --locked --test glob_limits resumed_glob_limit_clears_suspendable_vm_state > /tmp/cleanup.log 2>&1; then cat /tmp/cleanup.log; exit 1; fi
+          cat /tmp/cleanup.log
+          grep -q 'test result: FAILED' /tmp/cleanup.log
+      - name: Confirm allocator regression fails before fix
+        run: |
+          if cargo test --locked --no-default-features --features std,arc,full-opa,rvm,allocator-memory-limits --test glob_limits class_parsing_obeys_vm_memory_budget > /tmp/memory.log 2>&1; then cat /tmp/memory.log; exit 1; fi
+          cat /tmp/memory.log
+          grep -q 'test result: FAILED' /tmp/memory.log
+      - name: Confirm diagnostic regression fails before fix
+        run: |
+          if cargo test --locked --lib bounded_glob_error_regression > /tmp/diagnostic.log 2>&1; then cat /tmp/diagnostic.log; exit 1; fi
+          cat /tmp/diagnostic.log
+          grep -q 'test result: FAILED' /tmp/diagnostic.log
+      - name: Confirm no-regex YAML regression fails before fix
+        run: |
+          if cargo test --locked --no-default-features --features std,arc,rvm --lib run_tests_interpreter_cases_builtins_regex_globs_match_yaml > /tmp/yaml.log 2>&1; then cat /tmp/yaml.log; exit 1; fi
+          cat /tmp/yaml.log
+          grep -q 'test result: FAILED' /tmp/yaml.log

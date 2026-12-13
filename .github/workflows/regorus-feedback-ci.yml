@@ -1,0 +1,23 @@
+name: Regorus feedback verification
+on:
+  push:
+    branches: ["tmp/ci-*"]
+jobs:
+  feedback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Formatting
+        run: cargo fmt --all -- --check
+      - name: Glob unit tests
+        run: cargo test --locked --lib sets_overlap_tests
+      - name: VM cleanup unit test
+        run: cargo test --locked --lib suspendable_builtin_limit_failure_releases_retained_values
+      - name: Glob integration tests
+        run: cargo test --locked --test glob_limits
+      - name: Allocator budget regression
+        run: cargo test --locked --no-default-features --features std,arc,full-opa,rvm,allocator-memory-limits --test glob_limits class_parsing_obeys_vm_memory_budget
+      - name: No-regex interpreter tests
+        run: cargo test --locked --no-default-features --features std,arc,rvm --lib interpreter

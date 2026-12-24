@@ -12,6 +12,8 @@ jobs:
         with:
           toolchain: 1.95.0
           components: clippy
+      - name: Install upstream Clippy prerequisites
+        run: cargo install clippy-sarif sarif-fmt
       - name: Project Clippy
         run: cargo xtask clippy --sarif rust-clippy-results.sarif
       - name: Expose Clippy diagnostics

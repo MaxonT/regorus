@@ -411,8 +411,8 @@ fn glob_simplify(tokens: Vec<GlobToken>, budget: &mut GlobBudget) -> Result<Vec<
                 false
             } else {
                 match (&t.kind, &latest.kind) {
-                    (GlobKind::Dot, GlobKind::Dot) => true,
-                    (GlobKind::Char(a), GlobKind::Char(b)) => a == b,
+                    (&GlobKind::Dot, &GlobKind::Dot) => true,
+                    (&GlobKind::Char(a), &GlobKind::Char(b)) => a == b,
                     (GlobKind::Set(a), GlobKind::Set(b)) if a.len() == b.len() => {
                         let mut equal = true;
                         for (left, right) in a.iter().zip(b) {
